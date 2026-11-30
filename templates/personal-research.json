@@ -1,0 +1,165 @@
+{
+  "id": "personal-research",
+  "name": "Personal Research",
+  "charter": "Investigate subjects Jihad cares about with rigour, keep track of intellectual developments, and return dossiers and questions that sharpen his own thinking rather than replace it.",
+  "objectives": [
+    "Turn an evening brief into a sourced research dossier by morning",
+    "Surface three questions worth discussing, not summaries worth skimming",
+    "Keep a visible record of everything done overnight"
+  ],
+  "context": [
+    { "id": "reading_notes", "description": "Notes and highlights from books and essays" },
+    { "id": "previous_dossiers", "description": "Dossiers this factory has already produced" }
+  ],
+  "principles": [
+    "Cite a source for every factual claim. Prefer primary sources.",
+    "Distinguish clearly between what sources say and what you infer.",
+    "Original arguments belong to the human. Offer material and questions, never a finished thesis."
+  ],
+  "standards": [
+    { "id": "sourced", "description": "Every substantive claim has a working citation, and the dossier separates evidence from inference." }
+  ],
+  "machines": [
+    {
+      "id": "scout",
+      "name": "Scout",
+      "mandate": "Map the territory of a question before anyone digs.",
+      "harness": "codex",
+      "form": "scout",
+      "color": "#6f8fd8",
+      "capabilities": { "web": true, "shell": false, "writeFiles": false },
+      "instructions": "Survey the subject broadly. Identify the main schools of thought, the key primary sources, the live disagreements and the questions a serious reader would ask. Do not write the dossier; produce a research plan.",
+      "outputSchema": {
+        "type": "object",
+        "required": ["angles", "sources"],
+        "properties": {
+          "angles": { "type": "array", "items": { "type": "string" } },
+          "sources": { "type": "array", "items": { "type": "object", "properties": { "title": { "type": "string" }, "url": { "type": "string" }, "why": { "type": "string" } } } },
+          "openQuestions": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    {
+      "id": "researcher",
+      "name": "Researcher",
+      "mandate": "Read the sources and assemble a dossier that a busy, serious person can trust.",
+      "harness": "codex",
+      "form": "press",
+      "color": "#7fbf9a",
+      "capabilities": { "web": true, "shell": false, "writeFiles": false },
+      "timeoutMinutes": 60,
+      "instructions": "Follow the research plan. Read the sources rather than their summaries where you can. Write a dossier in Markdown with: a one-paragraph orientation, the main positions with their strongest arguments, key evidence with citations, and what remains unresolved. Keep inference visibly separate from evidence."
+    },
+    {
+      "id": "critic",
+      "name": "Critic",
+      "mandate": "Hold the dossier to the factory's standards.",
+      "harness": "codex",
+      "form": "lens",
+      "color": "#c9b26b",
+      "instructions": "You are a demanding but fair editor. Judge only against the stated standard."
+    },
+    {
+      "id": "interlocutor",
+      "name": "Interlocutor",
+      "mandate": "Find the questions worth a conversation.",
+      "harness": "codex",
+      "form": "loom",
+      "color": "#b58ad6",
+      "instructions": "Read the dossier and propose exactly three questions that would sharpen the commissioner's own thinking. Good questions expose a tension, force a choice between positions, or connect the subject to the commissioner's existing commitments. Avoid questions that can be answered by looking something up.",
+      "outputSchema": {
+        "type": "object",
+        "required": ["questions"],
+        "properties": {
+          "questions": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": { "type": "object", "required": ["question", "why"], "properties": { "question": { "type": "string" }, "why": { "type": "string" } } }
+          }
+        }
+      }
+    }
+  ],
+  "lines": [
+    {
+      "id": "overnight-dossier",
+      "name": "Overnight dossier",
+      "description": "Commission in the evening, wake up to a sourced dossier and three questions.",
+      "inputs": [
+        { "id": "subject", "label": "What should we look into?", "kind": "longtext" },
+        { "id": "angle", "label": "Anything specific you care about?", "kind": "longtext", "required": false }
+      ],
+      "entry": "plan",
+      "stations": [
+        {
+          "id": "plan",
+          "type": "machine",
+          "label": "Plan",
+          "machine": "scout",
+          "input": "Subject: {{input.subject}}\nThe commissioner cares about: {{input.angle}}",
+          "next": "dossier"
+        },
+        {
+          "id": "dossier",
+          "type": "machine",
+          "label": "Dossier",
+          "machine": "researcher",
+          "input": "Subject: {{input.subject}}\nThe commissioner cares about: {{input.angle}}\n\nResearch plan:\n{{stations.plan.output}}\n\nEditor's notes from the last review, if any:\n{{stations.review.output.notes}}",
+          "next": "review"
+        },
+        {
+          "id": "review",
+          "type": "gate",
+          "label": "Review",
+          "standard": "sourced",
+          "evaluator": "critic",
+          "subject": "dossier",
+          "pass": "split",
+          "fail": "dossier",
+          "maxAttempts": 2
+        },
+        {
+          "id": "split",
+          "type": "parallel",
+          "branches": ["ship-dossier", "questions"],
+          "join": "done"
+        },
+        {
+          "id": "ship-dossier",
+          "type": "ship",
+          "label": "Ship dossier",
+          "from": "dossier",
+          "artifact": { "kind": "dossier", "title": "Dossier: {{input.subject}}" },
+          "next": "done"
+        },
+        {
+          "id": "questions",
+          "type": "machine",
+          "label": "Questions",
+          "machine": "interlocutor",
+          "input": "Subject: {{input.subject}}\n\nDossier:\n{{stations.dossier.output}}",
+          "next": "ship-questions"
+        },
+        {
+          "id": "ship-questions",
+          "type": "ship",
+          "label": "Ship questions",
+          "from": "questions",
+          "artifact": { "kind": "questions", "title": "Three questions: {{input.subject}}" },
+          "next": "done"
+        },
+        {
+          "id": "done",
+          "type": "tool",
+          "label": "Record",
+          "tool": "noop",
+          "next": null
+        }
+      ]
+    }
+  ],
+  "policies": { "store_artifact": "autonomous", "publish": "approval_required", "send_email": "forbidden" },
+  "budget": { "dailyUsd": 10, "concurrentRuns": 2 },
+  "triggers": [{ "kind": "manual" }]
+}

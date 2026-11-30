@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local development. In production set these with
+# `wrangler secret put OWNER_TOKEN` and `wrangler secret put RUNNER_TOKEN`.
+OWNER_TOKEN=dev-owner
+RUNNER_TOKEN=dev-runner
