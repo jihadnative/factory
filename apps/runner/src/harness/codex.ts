@@ -19,6 +19,10 @@ export function estimateUsd(u: Usage | null): number {
   return (fresh * PRICE_IN + u.cached_input_tokens * PRICE_CACHED + (u.output_tokens + u.reasoning_output_tokens) * PRICE_OUT) / 1_000_000;
 }
 
+export function isTransient(message: string): boolean {
+  return /^Reconnecting\b/i.test(message) || /stream disconnected/i.test(message);
+}
+
 export function describe(item: ThreadItem): string | null {
   switch (item.type) {
     case "web_search":
@@ -73,13 +77,20 @@ export function codexHarness(options: { apiKey?: string; codexPath?: string } = 
           } else if (ev.type === "turn.failed") {
             return { ok: false, error: ev.error.message, usage: { usd: estimateUsd(usage) }, transcript: transcript.join("\n") };
           } else if (ev.type === "error") {
-            return { ok: false, error: ev.message, transcript: transcript.join("\n") };
+            // Codex reports transient stream drops as errors while it retries on its own.
+            // Only `turn.failed` (or the stream ending without an answer) is fatal.
+            transcript.push(`[error] ${ev.message}`);
+            if (isTransient(ev.message)) ctx.progress(`Connection dropped, Codex is retrying`);
+            else return { ok: false, error: ev.message, transcript: transcript.join("\n") };
           }
         }
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err), transcript: transcript.join("\n") };
       }
 
+      if (!final.trim()) {
+        return { ok: false, error: "machine finished without an answer", usage: { usd: estimateUsd(usage) }, transcript: transcript.join("\n") };
+      }
       const output = normalizeOutput(final);
       const u = usage as Usage | null;
       const result: JobResult = {

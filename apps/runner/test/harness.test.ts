@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describe as describeItem, estimateUsd } from "../src/harness/codex.js";
+import { describe as describeItem, estimateUsd, isTransient } from "../src/harness/codex.js";
 import { sample } from "../src/harness/scripted.js";
 
 describe("codex harness translation", () => {
@@ -9,6 +9,11 @@ describe("codex harness translation", () => {
       describeItem({ id: "2", type: "todo_list", items: [{ text: "a", completed: true }, { text: "b", completed: false }] }),
     ).toBe("Next: b");
     expect(describeItem({ id: "3", type: "agent_message", text: "hi" })).toBeNull();
+  });
+
+  it("treats Codex reconnect notices as transient", () => {
+    expect(isTransient("Reconnecting... 2/5 (stream disconnected before completion: Attack attempt detected)")).toBe(true);
+    expect(isTransient("Quota exceeded. Check your plan and billing details.")).toBe(false);
   });
 
   it("estimates cost from usage", () => {
