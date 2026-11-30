@@ -31,6 +31,8 @@ export interface FloorFactory {
   lines: FloorLine[];
   jobs: FloorJob[];
   waitingDecisions: number;
+  /** Open decisions placed at the station that asked. */
+  decisions: { orderId: string; stationId: string }[];
   shipped: number;
   accepted: number;
   /** Work order id → line and current station, for placing orders on lanes. */
@@ -59,6 +61,7 @@ export function emptyFactory(spec: FactorySpec): FloorFactory {
     })),
     jobs: [],
     waitingDecisions: 0,
+    decisions: [],
     shipped: 0,
     accepted: 0,
     orders: {},
@@ -106,11 +109,13 @@ export function applyToFloor(f: FloorFactory, e: LedgerEvent): FloorFactory {
       f.jobs = f.jobs.filter((x) => !(x.orderId === orderId && x.stationId === e.stationId));
       break;
     case "decision.requested":
-      f.waitingDecisions += 1;
+      f.decisions.push({ orderId, stationId: e.stationId ?? "" });
       break;
-    case "decision.resolved":
-      f.waitingDecisions = Math.max(0, f.waitingDecisions - 1);
+    case "decision.resolved": {
+      const i = f.decisions.findIndex((d) => d.orderId === orderId && d.stationId === e.stationId);
+      if (i >= 0) f.decisions.splice(i, 1);
       break;
+    }
     case "artifact.shipped":
       f.shipped += 1;
       break;
@@ -122,8 +127,10 @@ export function applyToFloor(f: FloorFactory, e: LedgerEvent): FloorFactory {
     case "order.cancelled":
       if (f.orders[orderId]) f.orders[orderId].status = e.type.slice(6);
       f.jobs = f.jobs.filter((x) => x.orderId !== orderId);
+      f.decisions = f.decisions.filter((d) => d.orderId !== orderId);
       break;
   }
+  f.waitingDecisions = f.decisions.length;
   for (const line of f.lines) {
     line.active = Object.values(f.orders).filter(
       (o) => o.lineId === line.id && (o.status === "running" || o.status === "waiting"),

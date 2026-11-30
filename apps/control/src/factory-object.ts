@@ -291,7 +291,8 @@ export class FactoryObject extends DurableObject<Env> {
     const { spec, version } = this.spec();
     const line = spec.lines.find((l) => l.id === args.lineId);
     if (!line) throw new Error(`unknown production line "${args.lineId}"`);
-    const firstText = Object.values(args.input).find((v) => v?.trim()) ?? line.name;
+    const firstText =
+      [args.input.subject, args.input.title, args.input.topic, ...Object.values(args.input)].find((v) => v?.trim()) ?? line.name;
     const title = (args.title?.trim() || firstText).slice(0, 120);
     const step = startOrder(this.engine(spec), {
       id: newId(),

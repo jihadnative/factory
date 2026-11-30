@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import research from "../../../templates/personal-research.json" with { type: "json" };
+import editorial from "../../../templates/native-editorial.json" with { type: "json" };
 import {
   advanceOrder,
   deriveFloor,
@@ -27,8 +28,9 @@ function load(input: unknown): FactorySpec {
 const jobs = (s: Step) => s.effects.filter((e): e is Extract<Effect, { type: "dispatch_job" }> => e.type === "dispatch_job");
 
 describe("validateFactory", () => {
-  it("accepts the personal research template", () => {
+  it("accepts the bundled templates", () => {
     expect(validateFactory(research).ok).toBe(true);
+    expect(validateFactory(editorial)).toMatchObject({ ok: true });
   });
 
   it("reports broken references in the production graph", () => {

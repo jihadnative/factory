@@ -1,5 +1,6 @@
 import { Hono, type Context, type Next } from "hono";
 import { validateFactory, type JobResult, type MachineSpec } from "@factory/kernel";
+import nativeEditorial from "../../../templates/native-editorial.json";
 import personalResearch from "../../../templates/personal-research.json";
 import { factory, world, type Env } from "./env.js";
 
@@ -8,6 +9,7 @@ export { WorldObject } from "./world-object.js";
 
 const TEMPLATES: Record<string, unknown> = {
   "personal-research": personalResearch,
+  "native-editorial": nativeEditorial,
 };
 
 type App = { Bindings: Env };

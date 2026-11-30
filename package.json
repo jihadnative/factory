@@ -4,7 +4,9 @@
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "dev": "pnpm -r --parallel --filter ./apps/control --filter ./apps/web dev",
+    "dev": "pnpm --parallel --filter @factory/control --filter @factory/web dev",
+    "runner": "pnpm --filter @factory/runner start",
+    "deploy": "pnpm --filter @factory/web build && pnpm --filter @factory/control deploy",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm -r build",

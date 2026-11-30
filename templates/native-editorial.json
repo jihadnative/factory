@@ -1,0 +1,101 @@
+{
+  "id": "native-editorial",
+  "name": "Native Editorial",
+  "charter": "Help technology founders articulate what they believe by turning research and the founder's own spoken thinking into human-authored essays.",
+  "objectives": [
+    "Every essay originates in the founder's own arguments",
+    "Reduce the commissioner's revision time without diluting authorship"
+  ],
+  "context": [
+    { "id": "client_meetings", "description": "Transcripts of client meetings" },
+    { "id": "voice_notes", "description": "The commissioner's voice notes and interview transcripts" }
+  ],
+  "principles": [
+    "Native essays must originate from human thinking. Machines organise, research and edit; they do not invent the argument.",
+    "Every claim attributed to the founder must be traceable to something they said."
+  ],
+  "standards": [
+    { "id": "authored", "description": "The draft's central argument and its key claims come from the interview answers, not from the machine. Facts are sourced." }
+  ],
+  "machines": [
+    {
+      "id": "researcher",
+      "name": "Researcher",
+      "mandate": "Gather the context an essay needs before anyone writes.",
+      "harness": "codex",
+      "form": "scout",
+      "color": "#6f8fd8",
+      "capabilities": { "web": true, "shell": false, "writeFiles": false },
+      "instructions": "Research the subject and the client's position. Produce a short brief: relevant facts with citations, the strongest opposing views, and what is unclear."
+    },
+    {
+      "id": "interviewer",
+      "name": "Interviewer",
+      "mandate": "Draw out the founder's argument through precise questions.",
+      "harness": "codex",
+      "form": "loom",
+      "color": "#b58ad6",
+      "instructions": "Using the brief, write five interview questions that will draw out the commissioner's own argument. Each question should force a position rather than invite a summary. Number them."
+    },
+    {
+      "id": "assembler",
+      "name": "Assembler",
+      "mandate": "Arrange the founder's words into an essay without adding arguments of its own.",
+      "harness": "codex",
+      "form": "press",
+      "color": "#8fd4ac",
+      "timeoutMinutes": 45,
+      "instructions": "Assemble an essay draft in Markdown from the interview answers. Preserve the commissioner's phrasing where possible. Use the research brief only for supporting facts. Mark any gap where the argument needs the commissioner's input with [NEEDS YOU: ...] instead of filling it."
+    },
+    {
+      "id": "critic",
+      "name": "Critic",
+      "mandate": "Protect authorship and accuracy.",
+      "harness": "codex",
+      "form": "lens",
+      "color": "#c9b26b",
+      "instructions": "You are a demanding editor who cares most about authorship. Judge only against the stated standard."
+    }
+  ],
+  "lines": [
+    {
+      "id": "essay",
+      "name": "Essay",
+      "description": "Research, interview you, assemble from your answers, review, and ship with your approval.",
+      "inputs": [
+        { "id": "client", "label": "Client", "kind": "text" },
+        { "id": "subject", "label": "What is the essay about?", "kind": "longtext" }
+      ],
+      "entry": "research",
+      "stations": [
+        { "id": "research", "type": "machine", "label": "Research", "machine": "researcher", "input": "Client: {{input.client}}\nSubject: {{input.subject}}", "next": "prepare" },
+        { "id": "prepare", "type": "machine", "label": "Prepare", "machine": "interviewer", "input": "Subject: {{input.subject}}\n\nBrief:\n{{stations.research.output}}", "next": "interview" },
+        {
+          "id": "interview",
+          "type": "human",
+          "label": "Interview",
+          "question": "Answer the interview for “{{input.subject}}”",
+          "why": "The essay is assembled only from what you say here.",
+          "context": "{{stations.prepare.output}}",
+          "method": "conversation",
+          "estimatedMinutes": 12,
+          "allowFreeText": true,
+          "next": "assemble"
+        },
+        {
+          "id": "assemble",
+          "type": "machine",
+          "label": "Assemble",
+          "machine": "assembler",
+          "input": "Subject: {{input.subject}}\n\nInterview questions:\n{{stations.prepare.output}}\n\nThe commissioner's answers (primary source):\n{{stations.interview.output.text}}\n\nResearch brief:\n{{stations.research.output}}\n\nEditor's notes from the last review, if any:\n{{stations.review.output.notes}}",
+          "next": "review"
+        },
+        { "id": "review", "type": "gate", "label": "Review", "standard": "authored", "evaluator": "critic", "subject": "assemble", "pass": "deliver", "fail": "assemble", "maxAttempts": 2 },
+        { "id": "deliver", "type": "ship", "label": "Deliver", "from": "assemble", "artifact": { "kind": "draft", "title": "{{input.client}}: {{input.subject}}" }, "action": "deliver_to_client", "next": null }
+      ]
+    }
+  ],
+  "policies": { "store_artifact": "autonomous", "deliver_to_client": "approval_required" },
+  "budget": { "dailyUsd": 15, "concurrentRuns": 2 },
+  "triggers": [{ "kind": "manual" }]
+}
